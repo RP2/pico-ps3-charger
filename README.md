@@ -100,12 +100,12 @@ The build produces `ps3-pico-charger.uf2` — the only file needed for flashing.
 ## How It Works
 
 1. Pico boots, sets clock to 120 MHz (required by PIO-USB)
-2. Initializes PIO-USB on GP0/GP1 and TinyUSB host stack
-3. LED blinks slowly while waiting for a controller
-4. If no controller is connected after 5 seconds, the Pico enters XOSC dormant deep sleep (~2 mA). D+ (GP0) is configured as a wake pin with an internal pulldown.
+2. Initializes PIO-USB on GP0/GP1 and TinyUSB host stack, then always performs a forced USB bus reset. The controller may already be connected at this point (cold boot with the controller plugged in, or wake from sleep), in which case TinyUSB would never see a connect edge.
+3. LED blinks slowly while waiting for a controller. If a device pulls the bus high but does not enumerate (for example a DS3 that is not ready yet right after power-up), the enumeration is retried every 2 seconds. If it still fails after 5 seconds, the Pico reboots via the watchdog and tries again instead of going to sleep.
+4. If no controller is connected after 5 seconds (D+ and D- both low), the Pico enters XOSC dormant deep sleep (~2 mA). D+ (GP0) is configured as a wake pin with an internal pulldown and wakes on a high level, so a controller that is already attached wakes it immediately.
 5. When a DS3 is plugged into the USB-A port, its internal 1.5 kΩ pull-up brings D+ high, waking the Pico.
 6. On wake, clocks are restored and a watchdog reboot triggers a fresh boot.
-7. The booted firmware detects the wake-from-sleep indication and performs a forced USB bus reset, then TinyUSB enumeration proceeds:
+7. The booted firmware performs the forced USB bus reset (step 2), then TinyUSB enumeration proceeds:
    - USB RESET (SE0 for 10-20ms)
    - SET_ADDRESS (assigns device address)
    - GET_DESCRIPTOR (reads device descriptor)
@@ -142,6 +142,7 @@ The firmware uses TinyUSB in host-only mode with **all class drivers disabled** 
 - [x] Plugging a DS3 into the USB-A port wakes the Pico from deep sleep
 - [x] Controller charges after wake from deep sleep
 - [x] Controller charges when unplugged and re-plugged during normal operation
+- [x] Controller already plugged in, then power applied (cold boot): charges every time, after 0 to 3 automatic retries (before this change it often needed several power cycles)
 - [ ] Works reliably with 22Ω series resistors on D+/D-
 - [ ] Works reliably with longer wire runs (>10cm)
 

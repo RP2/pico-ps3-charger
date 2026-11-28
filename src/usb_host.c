@@ -29,6 +29,7 @@
 #include "pico/sleep.h"
 
 #include "tusb.h"
+#include "host/hcd.h"
 #include "pio_usb.h"
 
 //--------------------------------------------------------------------
@@ -74,6 +75,25 @@ void usb_host_task(void)
 bool usb_host_device_connected(void)
 {
     return device_mounted;
+}
+
+// A device that is plugged in but not enumerated still pulls D+ (full
+// speed) or D- (low speed) high.  PIO-USB sets GPIO_OVERRIDE_INVERT on
+// both inputs, so gpio_get() is inverted: read the raw pad level.
+bool usb_host_device_attached(void)
+{
+    uint32_t const m = IO_BANK0_GPIO0_STATUS_INFROMPAD_BITS;
+    return (io_bank0_hw->io[PIN_DP].status & m) ||
+           (io_bank0_hw->io[PIN_DM].status & m);
+}
+
+// TinyUSB gives up after one failed enumeration and PIO-USB never raises
+// a new connect while D+ stays high.  Queue remove + attach: the remove
+// frees a half-addressed device, the attach re-runs reset + enumeration.
+void usb_host_retry_enumeration(void)
+{
+    hcd_event_device_remove(BOARD_TUH_RHPORT, false);
+    hcd_event_device_attach(BOARD_TUH_RHPORT, false);
 }
 
 //--------------------------------------------------------------------
@@ -163,8 +183,10 @@ void usb_host_sleep_and_reboot(void)
     gpio_pull_down(PIN_DP);
     gpio_set_input_enabled(PIN_DP, true);
 
-    // Dormant wake IRQ: rising edge on GPIO 0.
-    uint32_t const event = GPIO_IRQ_EDGE_RISE;
+    // Dormant wake on D+ HIGH level.  If a device is already attached we
+    // wake (and reboot) at once instead of sleeping forever, which an
+    // edge trigger would do because D+ is already high.
+    uint32_t const event = GPIO_IRQ_LEVEL_HIGH;
     gpio_set_dormant_irq_enabled(PIN_DP, event, true);
 
     // Switch to XOSC 12 MHz, disable PLLs (no UART clobber).
@@ -202,17 +224,17 @@ void usb_host_force_bus_reset(void)
     busy_wait_ms(500);
 }
 
-// Full USB host re-initialisation.  Tears down the current USB host
-// stack and PIO-USB, then re-inits from scratch.  Used when the
-// wake-from-sleep enumeration times out.
+// Clean restart of the USB host via a watchdog reboot.  An in-place
+// re-init is not possible: PIO-USB has no hcd_deinit(), so DMA channel 0,
+// the PIO0 state machines and a hardware alarm stay claimed and the next
+// pio_usb_host_init() panics.  Does not return.
 void usb_host_reinit(void)
 {
-    disable_interrupts();
-    tuh_deinit(BOARD_TUH_RHPORT);
-    usb_host_stop_pio_usb();
-    set_sys_clock_khz(SYS_CLOCK_KHZ, true);
-    usb_host_init();
-    usb_host_force_bus_reset();
+    watchdog_hw->scratch[DORMANT_WAKE_SCRATCH] = 0;
+    watchdog_reboot(0, 0, 1);
+    while (true) {
+        tight_loop_contents();
+    }
 }
 
 //--------------------------------------------------------------------
