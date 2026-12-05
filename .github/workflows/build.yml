@@ -21,9 +21,6 @@ concurrency:
 env:
   # Keep in sync with the pico-extras tag in CMakeLists.txt and the README.
   PICO_SDK_TAG: 2.1.1
-  # Kept outside the workspace so actions/checkout's cleanup leaves them alone.
-  PICO_SDK_PATH: ${{ runner.temp }}/pico-sdk
-  PICO_DEPS_DIR: ${{ runner.temp }}/pico-deps
 
 jobs:
   build:
@@ -43,13 +40,14 @@ jobs:
       - name: Cache Pico SDK
         uses: actions/cache@v4
         with:
-          path: ${{ env.PICO_SDK_PATH }}
+          # Outside the workspace, where actions/checkout's cleanup cannot reach it.
+          path: ${{ runner.temp }}/pico-sdk
           key: pico-sdk-${{ runner.os }}-${{ env.PICO_SDK_TAG }}
 
       - name: Cache fetched dependencies
         uses: actions/cache@v4
         with:
-          path: ${{ env.PICO_DEPS_DIR }}
+          path: ${{ runner.temp }}/pico-deps
           # Invalidate when the pinned tags in CMakeLists.txt change.
           key: pico-deps-${{ runner.os }}-${{ hashFiles('CMakeLists.txt') }}
 
@@ -62,19 +60,21 @@ jobs:
 
       - name: Clone Pico SDK
         run: |
-          if [ ! -f "$PICO_SDK_PATH/lib/tinyusb/src/host/hcd.h" ]; then
+          SDK_DIR="$RUNNER_TEMP/pico-sdk"
+          if [ ! -f "$SDK_DIR/lib/tinyusb/src/host/hcd.h" ]; then
             echo "Cache miss, cloning Pico SDK $PICO_SDK_TAG"
-            rm -rf "$PICO_SDK_PATH"
+            rm -rf "$SDK_DIR"
             git clone --depth 1 --branch "$PICO_SDK_TAG" --recurse-submodules \
-              https://github.com/raspberrypi/pico-sdk.git "$PICO_SDK_PATH"
+              https://github.com/raspberrypi/pico-sdk.git "$SDK_DIR"
           fi
-          ls "$PICO_SDK_PATH/lib/tinyusb/src/host/hcd.h"
+          echo "PICO_SDK_PATH=$SDK_DIR" >> "$GITHUB_ENV"
+          ls "$SDK_DIR/lib/tinyusb/src/host/hcd.h"
 
       - name: Configure
         run: |
           cmake -S . -B build -G Ninja \
             -DPICO_BOARD=${{ matrix.board }} \
-            -DFETCHCONTENT_BASE_DIR="$PICO_DEPS_DIR"
+            -DFETCHCONTENT_BASE_DIR="$RUNNER_TEMP/pico-deps"
 
       - name: Build
         run: cmake --build build
