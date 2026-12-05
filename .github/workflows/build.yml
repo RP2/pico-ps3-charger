@@ -1,0 +1,72 @@
+name: build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "PR number to build (empty builds the selected ref)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}-${{ inputs.pr }}
+  cancel-in-progress: true
+
+env:
+  # Keep in sync with the pico-extras tag in CMakeLists.txt and the README.
+  PICO_SDK_TAG: 2.1.1
+
+jobs:
+  build:
+    name: build (${{ matrix.board }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        board: [pico, waveshare_rp2040_zero]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A manual run with a PR number builds that PR's head commit.
+          ref: ${{ inputs.pr && format('refs/pull/{0}/head', inputs.pr) || github.sha }}
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build build-essential git \
+            gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+
+      - name: Clone Pico SDK
+        run: |
+          echo "Pico SDK tag: $PICO_SDK_TAG"
+          git clone --depth 1 --branch "$PICO_SDK_TAG" --recurse-submodules \
+            https://github.com/raspberrypi/pico-sdk.git "$HOME/pico-sdk"
+          echo "PICO_SDK_PATH=$HOME/pico-sdk" >> "$GITHUB_ENV"
+          ls "$HOME/pico-sdk/lib/tinyusb/src/host/hcd.h"
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DPICO_BOARD=${{ matrix.board }}
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Checksum
+        run: |
+          echo "commit: $(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum build/*.uf2 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload UF2
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps3-pico-charger-${{ matrix.board }}
+          path: build/*.uf2
+          if-no-files-found: error
+          retention-days: 30
