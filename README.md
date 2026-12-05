@@ -50,14 +50,14 @@ After 5 seconds with no controller connected, the Pico enters XOSC dormant deep 
 
 ## Building from Source
 
-You need the Pico SDK cloned separately (it's not included in this repo).
+You need the Pico SDK cloned separately (it's not included in this repo). The commands below pin Pico SDK 2.1.1 to match CI. `CMakeLists.txt` pins pico-extras to the matching `sdk-2.1.1` tag and Pico-PIO-USB to `0.7.2`, so local and CI builds resolve the same versions.
 
 ### Arch Linux
 
 ```bash
 sudo pacman -S cmake arm-none-eabi-gcc arm-none-eabi-newlib git python3
 
-git clone --depth 1 --recurse-submodules https://github.com/raspberrypi/pico-sdk.git ~/pico-sdk
+git clone --depth 1 --branch 2.1.1 --recurse-submodules https://github.com/raspberrypi/pico-sdk.git ~/pico-sdk
 git clone https://github.com/RP2/pico-ps3-charger.git
 cd ps3-pico-charger
 mkdir build && cd build
@@ -72,7 +72,7 @@ make
 sudo apt install cmake gcc-arm-none-eabi libnewlib-arm-none-eabi \
                  libstdc++-arm-none-eabi-newlib python3 git
 
-git clone --depth 1 --recurse-submodules https://github.com/raspberrypi/pico-sdk.git ~/pico-sdk
+git clone --depth 1 --branch 2.1.1 --recurse-submodules https://github.com/raspberrypi/pico-sdk.git ~/pico-sdk
 git clone https://github.com/RP2/pico-ps3-charger.git
 cd ps3-pico-charger
 mkdir build && cd build
@@ -86,7 +86,7 @@ make
 ```bash
 brew install cmake gcc-arm-embedded
 
-git clone --depth 1 --recurse-submodules https://github.com/raspberrypi/pico-sdk.git ~/pico-sdk
+git clone --depth 1 --branch 2.1.1 --recurse-submodules https://github.com/raspberrypi/pico-sdk.git ~/pico-sdk
 git clone https://github.com/RP2/pico-ps3-charger.git
 cd ps3-pico-charger
 mkdir build && cd build
@@ -96,6 +96,10 @@ make
 ```
 
 The build produces `ps3-pico-charger.uf2` — the only file needed for flashing.
+
+### Prebuilt firmware from CI
+
+Every push, pull request, and manual run builds UF2s for the `pico` and `waveshare_rp2040_zero` boards. Open the run under **Actions → build**, download the artifact for your board, and flash the `.uf2` inside. Each run also prints the SHA-256 of every UF2 in its job summary.
 
 ## How It Works
 

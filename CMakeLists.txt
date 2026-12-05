@@ -22,10 +22,12 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(pico_pio_usb)
 
 # Fetch pico-extras for sleep/dormant support (sleep_power_up)
+# Pinned to the tag matching the Pico SDK used by CI (see PICO_SDK_TAG in
+# .github/workflows/build.yml and the SDK version in the README).
 FetchContent_Declare(
     pico_extras
     GIT_REPOSITORY https://github.com/raspberrypi/pico-extras.git
-    GIT_TAG        master
+    GIT_TAG        sdk-2.1.1
 )
 FetchContent_MakeAvailable(pico_extras)
 include(${pico_extras_SOURCE_DIR}/post_init.cmake)
