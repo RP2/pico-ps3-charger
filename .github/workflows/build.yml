@@ -21,6 +21,9 @@ concurrency:
 env:
   # Keep in sync with the pico-extras tag in CMakeLists.txt and the README.
   PICO_SDK_TAG: 2.1.1
+  # Kept outside the workspace so actions/checkout's cleanup leaves them alone.
+  PICO_SDK_PATH: ${{ runner.temp }}/pico-sdk
+  PICO_DEPS_DIR: ${{ runner.temp }}/pico-deps
 
 jobs:
   build:
@@ -37,6 +40,19 @@ jobs:
           # A manual run with a PR number builds that PR's head commit.
           ref: ${{ inputs.pr && format('refs/pull/{0}/head', inputs.pr) || github.sha }}
 
+      - name: Cache Pico SDK
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PICO_SDK_PATH }}
+          key: pico-sdk-${{ runner.os }}-${{ env.PICO_SDK_TAG }}
+
+      - name: Cache fetched dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PICO_DEPS_DIR }}
+          # Invalidate when the pinned tags in CMakeLists.txt change.
+          key: pico-deps-${{ runner.os }}-${{ hashFiles('CMakeLists.txt') }}
+
       - name: Install toolchain
         run: |
           sudo apt-get update
@@ -46,14 +62,19 @@ jobs:
 
       - name: Clone Pico SDK
         run: |
-          echo "Pico SDK tag: $PICO_SDK_TAG"
-          git clone --depth 1 --branch "$PICO_SDK_TAG" --recurse-submodules \
-            https://github.com/raspberrypi/pico-sdk.git "$HOME/pico-sdk"
-          echo "PICO_SDK_PATH=$HOME/pico-sdk" >> "$GITHUB_ENV"
-          ls "$HOME/pico-sdk/lib/tinyusb/src/host/hcd.h"
+          if [ ! -f "$PICO_SDK_PATH/lib/tinyusb/src/host/hcd.h" ]; then
+            echo "Cache miss, cloning Pico SDK $PICO_SDK_TAG"
+            rm -rf "$PICO_SDK_PATH"
+            git clone --depth 1 --branch "$PICO_SDK_TAG" --recurse-submodules \
+              https://github.com/raspberrypi/pico-sdk.git "$PICO_SDK_PATH"
+          fi
+          ls "$PICO_SDK_PATH/lib/tinyusb/src/host/hcd.h"
 
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DPICO_BOARD=${{ matrix.board }}
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DPICO_BOARD=${{ matrix.board }} \
+            -DFETCHCONTENT_BASE_DIR="$PICO_DEPS_DIR"
 
       - name: Build
         run: cmake --build build
