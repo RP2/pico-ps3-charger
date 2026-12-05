@@ -15,6 +15,7 @@
  */
 
 #include "usb_host.h"
+#include "led.h"
 
 #include <stdio.h>
 
@@ -46,9 +47,7 @@ void usb_host_init(void)
 {
     set_sys_clock_khz(SYS_CLOCK_KHZ, true);
 
-    gpio_init(LED_PIN);
-    gpio_set_dir(LED_PIN, GPIO_OUT);
-    gpio_put(LED_PIN, 0);
+    led_init();
 
     pio_usb_configuration_t pio_cfg = PIO_USB_DEFAULT_CONFIG;
     pio_cfg.pin_dp = PIN_DP;
@@ -144,9 +143,10 @@ static void usb_host_stop_pio_usb(void)
 void usb_host_sleep_and_reboot(void)
 {
     // LED blink to confirm sleep trigger.
-    gpio_put(LED_PIN, 1);
+    led_set(true);
     busy_wait_ms(50);
-    gpio_put(LED_PIN, 0);
+    led_set(false);
+    busy_wait_ms(1);  // let a WS2812 latch
 
     // Write wake magic into watchdog scratch.
     watchdog_hw->scratch[DORMANT_WAKE_SCRATCH] = DORMANT_WAKE_MAGIC;
@@ -223,12 +223,12 @@ void tuh_mount_cb(uint8_t dev_addr)
 {
     (void)dev_addr;
     device_mounted = true;
-    gpio_put(LED_PIN, 1);
+    led_set(true);
 }
 
 void tuh_umount_cb(uint8_t dev_addr)
 {
     (void)dev_addr;
     device_mounted = false;
-    gpio_put(LED_PIN, 0);
+    led_set(false);
 }

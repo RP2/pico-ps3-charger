@@ -69,6 +69,7 @@ endif()
 add_executable(ps3-pico-charger
     src/main.c
     src/usb_host.c
+    src/led.c
 )
 
 # Link libraries
@@ -104,6 +105,9 @@ target_compile_options(ps3-pico-charger PRIVATE
 target_compile_definitions(ps3-pico-charger PRIVATE
     CFG_TUSB_MCU=OPT_MCU_RP2040
 )
+
+# WS2812 status LED (used on boards that define PICO_DEFAULT_WS2812_PIN)
+pico_generate_pio_header(ps3-pico-charger ${CMAKE_CURRENT_LIST_DIR}/src/ws2812.pio)
 
 # Generate UF2 output only (drag-and-drop flashable)
 pico_add_uf2_output(ps3-pico-charger)
