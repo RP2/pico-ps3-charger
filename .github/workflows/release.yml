@@ -1,0 +1,85 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release, e.g. v1.2.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Validate tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'; then
+            echo "::error::Release tags must look like v1.2.3 (optionally -rc.1)"
+            exit 1
+          fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null; then
+            echo "::error::Tag $TAG does not exist"
+            exit 1
+          fi
+
+  build:
+    needs: validate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download UF2s
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: ps3-pico-charger-*
+
+      - name: Stage assets
+        run: |
+          mkdir -p assets
+          for dir in dist/ps3-pico-charger-*; do
+            board="${dir##*/ps3-pico-charger-}"
+            uf2="$(find "$dir" -name '*.uf2' -print -quit)"
+            if [ -z "$uf2" ]; then
+              echo "::error::No UF2 in $dir"
+              exit 1
+            fi
+            cp "$uf2" "assets/ps3-pico-charger-$board.uf2"
+          done
+          # Keep the historical generic name for the Pico build.
+          cp assets/ps3-pico-charger-pico.uf2 assets/ps3-pico-charger.uf2
+          (cd assets && sha256sum *.uf2 > SHA256SUMS)
+          cat assets/SHA256SUMS
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes='Flash: hold BOOTSEL, connect micro-USB, copy the UF2 for your board to the RPI-RP2 drive.
+
+          - `ps3-pico-charger.uf2` / `ps3-pico-charger-pico.uf2`: Raspberry Pi Pico
+          - `ps3-pico-charger-waveshare_rp2040_zero.uf2`: Waveshare RP2040-Zero
+          - Wiring and usage: see the README.'
+          args=(release create "$TAG" --repo "$GITHUB_REPOSITORY"
+            --title "$TAG" --generate-notes --notes "$notes" --verify-tag)
+          case "$TAG" in *-*) args+=(--prerelease) ;; esac
+          gh "${args[@]}" assets/*
