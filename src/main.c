@@ -26,6 +26,7 @@
 //--------------------------------------------------------------------
 
 #define BLINK_INTERVAL_MS  500
+#define ENUM_RETRY_MS      2000
 
 static absolute_time_t last_blink_time = 0;
 static bool led_on = false;
@@ -51,14 +52,14 @@ int main(void)
     // Initialize USB host (sets clock to 120 MHz)
     usb_host_init();
 
-    // If we just woke from deep sleep, the DS3 is already connected.
-    // Force a USB bus reset to generate a clean connect edge for
-    // TinyUSB enumeration.
-    if (usb_host_woke_from_deep_sleep()) {
-        usb_host_force_bus_reset();
-    }
+    // The DS3 may already be connected when we start: after a wake from
+    // deep sleep, or when the controller is plugged in before the power.
+    // Force a USB bus reset to generate a clean connect edge for TinyUSB
+    // enumeration.
+    usb_host_force_bus_reset();
 
     absolute_time_t unplug_time = get_absolute_time();
+    absolute_time_t last_retry = unplug_time;
     bool was_connected = false;
 
     while (true) {
@@ -73,6 +74,15 @@ int main(void)
             if (was_connected) {
                 was_connected = false;
                 unplug_time = get_absolute_time();
+                last_retry = unplug_time;
+            }
+
+            // Attached but not mounted: TinyUSB will not retry by itself.
+            if (usb_host_device_attached() &&
+                absolute_time_diff_us(last_retry, get_absolute_time()) >=
+                    ENUM_RETRY_MS * 1000) {
+                usb_host_retry_enumeration();
+                last_retry = get_absolute_time();
             }
 
             if (usb_host_woke_from_deep_sleep()) {
@@ -99,7 +109,14 @@ int main(void)
 
                 if (absolute_time_diff_us(unplug_time, get_absolute_time()) >=
                     SLEEP_TIMEOUT_MS * 1000) {
-                    usb_host_sleep_and_reboot();
+                    if (usb_host_device_attached()) {
+                        // Something pulls the bus high but never
+                        // enumerated, even after soft retries.  Restart
+                        // the whole USB host instead of sleeping.
+                        usb_host_reinit();
+                    } else {
+                        usb_host_sleep_and_reboot();
+                    }
                 }
             }
         }
