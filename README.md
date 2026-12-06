@@ -99,7 +99,7 @@ The build produces `ps3-pico-charger.uf2` — the only file needed for flashing.
 
 ### Prebuilt firmware from CI
 
-Every push, pull request, and manual run builds UF2s for the `pico` and `waveshare_rp2040_zero` boards. Open the run under **Actions → build**, download the artifact for your board, and flash the `.uf2` inside. Each run also prints the SHA-256 of every UF2 in its job summary.
+Every pull request and manual run builds UF2s for the `pico` and `waveshare_rp2040_zero` boards. Open the run under **Actions → build**, download the artifact for your board, and flash the `.uf2` inside. Each run also prints the SHA-256 of every UF2 in its job summary.
 
 Pushing a `vX.Y.Z` tag (for example `git tag v1.2.0 && git push origin v1.2.0`) runs the `release` workflow: it builds both boards and publishes a GitHub release with a UF2 per board plus a `SHA256SUMS` file. Tags with a suffix such as `v1.2.0-rc.1` are marked as pre-releases. You can also run the `release` workflow manually from the Actions tab and enter an existing tag.
 
