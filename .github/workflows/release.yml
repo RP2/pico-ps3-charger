@@ -3,15 +3,43 @@ name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release, e.g. v1.2.0"
+        required: true
+        type: string
 
 permissions:
   contents: read
 
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
 jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Validate tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'; then
+            echo "::error::Release tags must look like v1.2.3 (optionally -rc.1)"
+            exit 1
+          fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null; then
+            echo "::error::Tag $TAG does not exist"
+            exit 1
+          fi
+
   build:
+    needs: validate
     permissions:
       contents: read
     uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
 
   publish:
     needs: build
@@ -19,14 +47,6 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Validate tag
-        run: |
-          if ! printf '%s' "$GITHUB_REF_NAME" |
-            grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'; then
-            echo "::error::Release tags must look like v1.2.3 (optionally -rc.1)"
-            exit 1
-          fi
-
       - name: Download UF2s
         uses: actions/download-artifact@v4
         with:
@@ -59,7 +79,7 @@ jobs:
           - `ps3-pico-charger.uf2` / `ps3-pico-charger-pico.uf2`: Raspberry Pi Pico
           - `ps3-pico-charger-waveshare_rp2040_zero.uf2`: Waveshare RP2040-Zero
           - Wiring and usage: see the README.'
-          args=(release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
-            --title "$GITHUB_REF_NAME" --generate-notes --notes "$notes" --verify-tag)
-          case "$GITHUB_REF_NAME" in *-*) args+=(--prerelease) ;; esac
+          args=(release create "$TAG" --repo "$GITHUB_REPOSITORY"
+            --title "$TAG" --generate-notes --notes "$notes" --verify-tag)
+          case "$TAG" in *-*) args+=(--prerelease) ;; esac
           gh "${args[@]}" assets/*
