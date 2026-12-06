@@ -41,20 +41,28 @@ void usb_host_init(void);
 void usb_host_task(void);
 bool usb_host_device_connected(void);
 
+// True when a device pulls D+ or D- high, even if enumeration has not
+// finished (or failed).  Not valid during a bus reset.
+bool usb_host_device_attached(void);
+
+// Re-run enumeration for a device that is attached but not mounted.
+void usb_host_retry_enumeration(void);
+
 void usb_host_check_wake_cause(void);
 bool usb_host_woke_from_deep_sleep(void);
 void usb_host_clear_wake_flag(void);
 
-// Enter XOSC dormant with D+ rising-edge wake.  After wake, restore
+// Enter XOSC dormant with D+ high-level wake.  After wake, restore
 // clocks and trigger a watchdog reboot.  Does not return.
 void usb_host_sleep_and_reboot(void);
 
 // Force a USB bus reset (SE0) via the PIO-USB host controller.
-// Used on wake-from-sleep to trigger reliable re-enumeration.
+// Used at start-up to trigger reliable enumeration of a device that is
+// already connected (cold boot or wake-from-sleep).
 void usb_host_force_bus_reset(void);
 
-// Full USB host re-initialisation.  Tears down TinyUSB + PIO-USB
-// and re-inits from scratch.  Used when wake enumeration times out.
+// Clean restart of the USB host via watchdog reboot (does not return).
+// An in-place re-init is not possible with Pico-PIO-USB.
 void usb_host_reinit(void);
 
 #endif /* USB_HOST_H */
