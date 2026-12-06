@@ -37,6 +37,20 @@ jobs:
           # A manual run with a PR number builds that PR's head commit.
           ref: ${{ inputs.pr && format('refs/pull/{0}/head', inputs.pr) || github.sha }}
 
+      - name: Cache Pico SDK
+        uses: actions/cache@v4
+        with:
+          # Outside the workspace, where actions/checkout's cleanup cannot reach it.
+          path: ${{ runner.temp }}/pico-sdk
+          key: pico-sdk-${{ runner.os }}-${{ env.PICO_SDK_TAG }}
+
+      - name: Cache fetched dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/pico-deps
+          # Invalidate when the pinned tags in CMakeLists.txt change.
+          key: pico-deps-${{ runner.os }}-${{ hashFiles('CMakeLists.txt') }}
+
       - name: Install toolchain
         run: |
           sudo apt-get update
@@ -46,14 +60,21 @@ jobs:
 
       - name: Clone Pico SDK
         run: |
-          echo "Pico SDK tag: $PICO_SDK_TAG"
-          git clone --depth 1 --branch "$PICO_SDK_TAG" --recurse-submodules \
-            https://github.com/raspberrypi/pico-sdk.git "$HOME/pico-sdk"
-          echo "PICO_SDK_PATH=$HOME/pico-sdk" >> "$GITHUB_ENV"
-          ls "$HOME/pico-sdk/lib/tinyusb/src/host/hcd.h"
+          SDK_DIR="$RUNNER_TEMP/pico-sdk"
+          if [ ! -f "$SDK_DIR/lib/tinyusb/src/host/hcd.h" ]; then
+            echo "Cache miss, cloning Pico SDK $PICO_SDK_TAG"
+            rm -rf "$SDK_DIR"
+            git clone --depth 1 --branch "$PICO_SDK_TAG" --recurse-submodules \
+              https://github.com/raspberrypi/pico-sdk.git "$SDK_DIR"
+          fi
+          echo "PICO_SDK_PATH=$SDK_DIR" >> "$GITHUB_ENV"
+          ls "$SDK_DIR/lib/tinyusb/src/host/hcd.h"
 
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DPICO_BOARD=${{ matrix.board }}
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DPICO_BOARD=${{ matrix.board }} \
+            -DFETCHCONTENT_BASE_DIR="$RUNNER_TEMP/pico-deps"
 
       - name: Build
         run: cmake --build build
