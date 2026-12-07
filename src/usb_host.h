@@ -24,7 +24,6 @@
 
 #define PIN_DP   0   // D+ on GP0 (D- must be D+ + 1)
 #define PIN_DM   1   // D- on GP1
-#define LED_PIN  25  // Built-in LED
 
 #define SYS_CLOCK_KHZ  120000  // PIO-USB requires multiple of 12 MHz
 #define SLEEP_TIMEOUT_MS  5000

@@ -30,6 +30,16 @@ Pico GND  ───────────► GND    ┘
 | Micro-USB cable         | 1   | For power from wall adapter        |
 | 5V wall adapter         | 1   | ≥1A recommended                    |
 
+### Using a Waveshare RP2040-Zero
+
+The RP2040-Zero works with the same wiring (5V, GND, GP0 = D+, GP1 = D-, all on the board's edge pads). It has no plain LED on GP25, only a WS2812 RGB LED on GP16. Build for it with the Pico SDK board definition, which selects the right LED driver:
+
+```bash
+cmake -DPICO_BOARD=waveshare_rp2040_zero ..
+```
+
+On the Zero the status LED is green (dim) instead of the white/blue LED of a Pico. The default board (`pico`) is unchanged and still uses the plain LED on GP25. On other boards the LED backend follows the SDK board header: `PICO_DEFAULT_WS2812_PIN` gives a WS2812, `PICO_DEFAULT_LED_PIN` a GPIO LED, and a board with neither simply has no status LED.
+
 ## LED States
 
 | Pattern           | Meaning                            |
@@ -143,6 +153,8 @@ The firmware uses TinyUSB in host-only mode with **all class drivers disabled** 
 - [x] Pico boots and LED blinks (no controller connected)
 - [x] DS3 controller charges when plugged in
 - [x] LED turns solid ON when controller is connected
+- [x] RP2040-Zero (`-DPICO_BOARD=waveshare_rp2040_zero`): the WS2812 LED blinks green while waiting, is solid green while the controller is connected and dark in deep sleep
+- [ ] Default `pico` board still uses the GP25 LED (builds without warnings, not re-tested on hardware after this change)
 - [x] LED returns to slow blink when controller is disconnected
 - [x] Pico enters deep sleep 5 seconds after controller disconnects (LED off)
 - [x] Plugging a DS3 into the USB-A port wakes the Pico from deep sleep

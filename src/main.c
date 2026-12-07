@@ -19,6 +19,7 @@
 #include "hardware/gpio.h"
 
 #include "usb_host.h"
+#include "led.h"
 
 //--------------------------------------------------------------------
 // LED Blink
@@ -35,7 +36,7 @@ static void led_slow_blink(void)
     absolute_time_t now = get_absolute_time();
     if (absolute_time_diff_us(last_blink_time, now) >= BLINK_INTERVAL_MS * 1000) {
         led_on = !led_on;
-        gpio_put(LED_PIN, led_on);
+        led_set(led_on);
         last_blink_time = now;
     }
 }
