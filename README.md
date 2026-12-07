@@ -154,7 +154,7 @@ The firmware uses TinyUSB in host-only mode with **all class drivers disabled** 
 - [x] DS3 controller charges when plugged in
 - [x] LED turns solid ON when controller is connected
 - [x] RP2040-Zero (`-DPICO_BOARD=waveshare_rp2040_zero`): the WS2812 LED blinks green while waiting, is solid green while the controller is connected and dark in deep sleep
-- [ ] Default `pico` board still uses the GP25 LED (builds without warnings, not re-tested on hardware after this change)
+- [x] Default `pico` board still uses the GP25 LED
 - [x] LED returns to slow blink when controller is disconnected
 - [x] Pico enters deep sleep 5 seconds after controller disconnects (LED off)
 - [x] Plugging a DS3 into the USB-A port wakes the Pico from deep sleep
