@@ -38,7 +38,7 @@ The RP2040-Zero works with the same wiring (5V, GND, GP0 = D+, GP1 = D-, all on 
 cmake -DPICO_BOARD=waveshare_rp2040_zero ..
 ```
 
-On the Zero the status LED is green (dim) instead of the white/blue LED of a Pico. The default board (`pico`) is unchanged and still uses the plain LED on GP25. On other boards the LED backend follows the SDK board header: `PICO_DEFAULT_WS2812_PIN` gives a WS2812, `PICO_DEFAULT_LED_PIN` a GPIO LED, and a board with neither simply has no status LED.
+On the Zero the status LED is a dim green WS2812 instead of the brighter green LED on GP25 of a Pico. The default board (`pico`) is unchanged and still uses the plain LED on GP25. On other boards the LED backend follows the SDK board header: `PICO_DEFAULT_WS2812_PIN` gives a WS2812, `PICO_DEFAULT_LED_PIN` a GPIO LED, and a board with neither simply has no status LED.
 
 ## LED States
 
@@ -48,7 +48,7 @@ On the Zero the status LED is green (dim) instead of the white/blue LED of a Pic
 | Slow blink (1 Hz) | Powered on, waiting for controller |
 | Off               | Deep sleep (power saving mode)     |
 
-After 5 seconds with no controller connected, the Pico enters XOSC dormant deep sleep (~2 mA). Plugging a DS3 into the USB-A port causes its D+ pull-up to wake the Pico, which then re-initializes the USB host and enumerates the controller — LED turns solid ON and charging begins.
+After 5 seconds with no controller connected, the Pico enters XOSC dormant deep sleep (~2 mA). Plugging a DS3 into the USB-A port causes its D+ pull-up to wake the Pico, which then reboots into a fresh boot and enumerates the controller — LED turns solid ON and charging begins.
 
 ## Flashing
 
@@ -60,7 +60,7 @@ After 5 seconds with no controller connected, the Pico enters XOSC dormant deep 
 
 ## Building from Source
 
-You need the Pico SDK cloned separately (it's not included in this repo). The commands below pin Pico SDK 2.1.1 to match CI. `CMakeLists.txt` pins pico-extras to the matching `sdk-2.1.1` tag and Pico-PIO-USB to `0.7.2`, so local and CI builds resolve the same versions.
+You need the Pico SDK cloned separately (it's not included in this repo). The commands below pin Pico SDK 2.1.1 to match CI. If `PICO_SDK_PATH` is unset, `pico_sdk_import.cmake` clones the 2.1.1 tag automatically, and `CMakeLists.txt` rejects any other SDK version. `CMakeLists.txt` pins pico-extras to the matching `sdk-2.1.1` tag and Pico-PIO-USB to `0.7.2`, so local and CI builds resolve the same versions.
 
 ### Arch Linux
 
@@ -69,7 +69,7 @@ sudo pacman -S cmake arm-none-eabi-gcc arm-none-eabi-newlib git python3
 
 git clone --depth 1 --branch 2.1.1 --recurse-submodules https://github.com/raspberrypi/pico-sdk.git ~/pico-sdk
 git clone https://github.com/RP2/pico-ps3-charger.git
-cd ps3-pico-charger
+cd pico-ps3-charger
 mkdir build && cd build
 export PICO_SDK_PATH=~/pico-sdk
 cmake ..
@@ -84,7 +84,7 @@ sudo apt install cmake gcc-arm-none-eabi libnewlib-arm-none-eabi \
 
 git clone --depth 1 --branch 2.1.1 --recurse-submodules https://github.com/raspberrypi/pico-sdk.git ~/pico-sdk
 git clone https://github.com/RP2/pico-ps3-charger.git
-cd ps3-pico-charger
+cd pico-ps3-charger
 mkdir build && cd build
 export PICO_SDK_PATH=~/pico-sdk
 cmake ..
@@ -98,7 +98,7 @@ brew install cmake gcc-arm-embedded
 
 git clone --depth 1 --branch 2.1.1 --recurse-submodules https://github.com/raspberrypi/pico-sdk.git ~/pico-sdk
 git clone https://github.com/RP2/pico-ps3-charger.git
-cd ps3-pico-charger
+cd pico-ps3-charger
 mkdir build && cd build
 export PICO_SDK_PATH=~/pico-sdk
 cmake ..
@@ -111,7 +111,7 @@ The build produces `ps3-pico-charger.uf2` — the only file needed for flashing.
 
 Every pull request and manual run builds UF2s for the `pico` and `waveshare_rp2040_zero` boards. Open the run under **Actions → build**, download the artifact for your board, and flash the `.uf2` inside. Each run also prints the SHA-256 of every UF2 in its job summary.
 
-Pushing a `vX.Y.Z` tag (for example `git tag v1.2.0 && git push origin v1.2.0`) runs the `release` workflow: it builds both boards and publishes a GitHub release with a UF2 per board plus a `SHA256SUMS` file. Tags with a suffix such as `v1.2.0-rc.1` are marked as pre-releases. You can also run the `release` workflow manually from the Actions tab and enter an existing tag.
+Pushing a `vX.Y.Z` tag (for example `git tag v1.3.0 && git push origin v1.3.0`) runs the `release` workflow: it builds both boards and publishes a GitHub release with a UF2 per board plus a `SHA256SUMS` file. Tags with a suffix such as `v1.2.0-rc.1` are marked as pre-releases. You can also run the `release` workflow manually from the Actions tab and enter an existing tag.
 
 ## How It Works
 
@@ -122,7 +122,7 @@ Pushing a `vX.Y.Z` tag (for example `git tag v1.2.0 && git push origin v1.2.0`) 
 5. When a DS3 is plugged into the USB-A port, its internal 1.5 kΩ pull-up brings D+ high, waking the Pico.
 6. On wake, clocks are restored and a watchdog reboot triggers a fresh boot.
 7. The booted firmware performs the forced USB bus reset (step 2), then TinyUSB enumeration proceeds:
-   - USB RESET (SE0 for 10-20ms)
+   - USB RESET (SE0 for ~100 ms, as held by the firmware)
    - SET_ADDRESS (assigns device address)
    - GET_DESCRIPTOR (reads device descriptor)
 8. DS3 sees a valid USB host and enables charging — LED turns solid ON
@@ -160,7 +160,7 @@ The firmware uses TinyUSB in host-only mode with **all class drivers disabled** 
 - [x] Plugging a DS3 into the USB-A port wakes the Pico from deep sleep
 - [x] Controller charges after wake from deep sleep
 - [x] Controller charges when unplugged and re-plugged during normal operation
-- [x] Controller already plugged in, then power applied (cold boot): charges every time, after 0 to 3 automatic retries (before this change it often needed several power cycles)
+- [x] Controller already plugged in, then power applied (cold boot): charges every time, after 0 to 2 automatic retries per boot; if it still fails at 5 s the Pico reboots and tries again (before this change it often needed several power cycles)
 - [ ] Works reliably with 22Ω series resistors on D+/D-
 - [ ] Works reliably with longer wire runs (>10cm)
 
@@ -168,4 +168,4 @@ The firmware uses TinyUSB in host-only mode with **all class drivers disabled** 
 
 This project is licensed under the [MIT License](LICENSE).
 
-The compiled binary includes third-party code (Pico SDK, TinyUSB, Pico-PIO-USB). See [NOTICE](NOTICE) for attribution and license details.
+The compiled binary includes third-party code (Pico SDK, pico-extras, TinyUSB, Pico-PIO-USB, and a WS2812 PIO program derived from pico-examples). See [NOTICE](NOTICE) for attribution and license details.

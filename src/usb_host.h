@@ -5,7 +5,7 @@
  * D- must be the next GPIO after D+ per PIO-USB convention.
  *
  * Power saving:
- *   After 10 s idle, enter XOSC dormant with D+ configured as wake
+ *   After 5 s idle, enter XOSC dormant with D+ configured as wake
  *   pin.  On plug-in the XOSC restarts, clocks are restored, and a
  *   watchdog reboot triggers a fresh boot.  The wake cause is
  *   recorded in a watchdog scratch register.  After the reboot, a

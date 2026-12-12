@@ -6,7 +6,7 @@
  * The DS3 requires a USB host handshake before it will charge;
  * this firmware provides that handshake via TinyUSB's host stack.
  *
- * Deep sleep: XOSC dormant with D+ rising-edge wake, then watchdog
+ * Deep sleep: XOSC dormant with D+ high-level wake, then watchdog
  * reboot.  On wake-from-sleep a forced bus reset via PIO-USB ensures
  * reliable re-enumeration of the already-connected DS3.
  *

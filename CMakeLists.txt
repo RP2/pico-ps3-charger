@@ -1,6 +1,6 @@
 # PS3 Pico Charger - CMake Build Configuration
 
-cmake_minimum_required(VERSION 3.13)
+cmake_minimum_required(VERSION 3.14)
 
 # Pull in Pico SDK
 include(pico_sdk_import.cmake)
@@ -11,6 +11,15 @@ set(CMAKE_CXX_STANDARD 17)
 
 # Initialize the Pico SDK first (provides pico_generate_pio_header)
 pico_sdk_init()
+
+# pico-extras is pinned to sdk-2.1.1, and CI builds with SDK 2.1.1.
+# Reject a different SDK up front instead of failing later in pico-extras.
+if (NOT PICO_SDK_VERSION_STRING STREQUAL "2.1.1")
+    message(FATAL_ERROR
+        "Pico SDK 2.1.1 required (found '${PICO_SDK_VERSION_STRING}'). "
+        "Set PICO_SDK_PATH to a 2.1.1 checkout, or update the pico-extras "
+        "pin in CMakeLists.txt and the PICO_SDK_TAG in build.yml together.")
+endif()
 
 # Fetch Pico-PIO-USB library (must come after pico_sdk_init)
 include(FetchContent)
