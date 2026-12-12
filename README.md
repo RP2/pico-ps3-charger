@@ -38,7 +38,7 @@ The RP2040-Zero works with the same wiring (5V, GND, GP0 = D+, GP1 = D-, all on 
 cmake -DPICO_BOARD=waveshare_rp2040_zero ..
 ```
 
-On the Zero the status LED is a dim green WS2812 instead of the brighter green LED on GP25 of a Pico. The default board (`pico`) is unchanged and still uses the plain LED on GP25. On other boards the LED backend follows the SDK board header: `PICO_DEFAULT_WS2812_PIN` gives a WS2812, `PICO_DEFAULT_LED_PIN` a GPIO LED, and a board with neither simply has no status LED.
+On the Zero the status LED is a dim green WS2812 instead of the green LED on GP25 of a Pico. The default board (`pico`) is unchanged and still uses the plain LED on GP25. On other boards the LED backend follows the SDK board header: `PICO_DEFAULT_WS2812_PIN` gives a WS2812, `PICO_DEFAULT_LED_PIN` a GPIO LED, and a board with neither simply has no status LED.
 
 ## LED States
 
@@ -60,7 +60,7 @@ After 5 seconds with no controller connected, the Pico enters XOSC dormant deep 
 
 ## Building from Source
 
-You need the Pico SDK cloned separately (it's not included in this repo). The commands below pin Pico SDK 2.1.1 to match CI. If `PICO_SDK_PATH` is unset, `pico_sdk_import.cmake` clones the 2.1.1 tag automatically, and `CMakeLists.txt` rejects any other SDK version. `CMakeLists.txt` pins pico-extras to the matching `sdk-2.1.1` tag and Pico-PIO-USB to `0.7.2`, so local and CI builds resolve the same versions.
+You need the Pico SDK cloned separately (it's not included in this repo). The commands below pin Pico SDK 2.1.1 to match CI. If `PICO_SDK_PATH` is unset and no local SDK is found, `pico_sdk_import.cmake` clones the 2.1.1 tag, and `CMakeLists.txt` rejects any other SDK version. `CMakeLists.txt` pins pico-extras to the matching `sdk-2.1.1` tag and Pico-PIO-USB to `0.7.2`, so local and CI builds resolve the same versions.
 
 ### Arch Linux
 
