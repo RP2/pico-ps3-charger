@@ -97,7 +97,7 @@ Copyright (c) 2020 Raspberry Pi (Trading) Ltd.
 Licensed under BSD-3-Clause.
 https://github.com/raspberrypi/pico-examples
 
-This firmware includes a modified copy of the pico-examples
+The RP2040-Zero build includes a modified copy of the pico-examples
 pio/ws2812/ws2812.pio program. The timing was changed to 10 PIO cycles
 per bit (T1=2, T2=5, T3=3) and the PIO initialization moved to
 src/led.c.

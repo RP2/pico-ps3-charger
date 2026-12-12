@@ -168,4 +168,4 @@ The firmware uses TinyUSB in host-only mode with **all class drivers disabled** 
 
 This project is licensed under the [MIT License](LICENSE).
 
-The compiled binary includes third-party code (Pico SDK, pico-extras, TinyUSB, Pico-PIO-USB, and a WS2812 PIO program derived from pico-examples). See [NOTICE](NOTICE) for attribution and license details.
+The compiled firmware includes third-party code (Pico SDK, pico-extras, TinyUSB, Pico-PIO-USB); the RP2040-Zero build also includes a WS2812 PIO program derived from pico-examples. See [NOTICE](NOTICE) for attribution and license details.
