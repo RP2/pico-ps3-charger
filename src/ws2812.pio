@@ -1,4 +1,12 @@
+;
 ; WS2812 single-pixel driver, 10 PIO cycles per bit (T1=2, T2=5, T3=3).
+;
+; Derived from pico-examples pio/ws2812/ws2812.pio.
+; Copyright (c) 2020 Raspberry Pi (Trading) Ltd.
+; SPDX-License-Identifier: BSD-3-Clause
+;
+; Local change: 10 PIO cycles per bit (T1=2, T2=5, T3=3); the PIO
+; initialization lives in src/led.c.
 
 .program ws2812
 .side_set 1

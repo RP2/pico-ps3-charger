@@ -7,7 +7,7 @@
  * GET_DESCRIPTOR). No class drivers are needed.
  *
  * Deep sleep:
- *   Enter XOSC dormant with D+ (GP0) as wake pin.  On a rising edge
+ *   Enter XOSC dormant with D+ (GP0) as wake pin.  When D+ is high
  *   (controller plugged in), the XOSC restarts, clocks are restored,
  *   and a watchdog reboot triggers a fresh boot.  After the reboot,
  *   a forced bus reset (via PIO-USB's tuh_rhport_reset_bus) ensures
@@ -125,8 +125,10 @@ void usb_host_clear_wake_flag(void)
 // from XOSC at 12 MHz and disables the PLLs.
 //
 // Unlike sleep_run_from_xosc() (pico-extras), this function does
-// NOT call setup_default_uart(), so GP0 and GP1 are NOT repurposed
-// as UART0 TX/RX — essential for D+ wake detection.
+// NOT call setup_default_uart(), so GP0 and GP1 stay digital while
+// entering dormant and D+ wake detection is not disturbed.
+// Note: sleep_power_up() re-runs setup_default_uart() after the wake,
+// just before the watchdog reboot below.
 static void prepare_dormant_clocks(void)
 {
     uint src_hz = XOSC_MHZ * MHZ;
@@ -177,7 +179,7 @@ void usb_host_sleep_and_reboot(void)
     usb_host_stop_pio_usb();
 
     // D+ input with pulldown — DS3's 1.5 kΩ pull-up overpowers this
-    // when plugged in, creating a rising edge.
+    // when plugged in, driving D+ high.
     gpio_init(PIN_DP);
     gpio_set_dir(PIN_DP, GPIO_IN);
     gpio_pull_down(PIN_DP);
@@ -192,7 +194,7 @@ void usb_host_sleep_and_reboot(void)
     // Switch to XOSC 12 MHz, disable PLLs (no UART clobber).
     prepare_dormant_clocks();
 
-    // Halt all clocks until D+ rising edge restarts XOSC.
+    // Halt all clocks until the D+ high-level wake event restarts XOSC.
     xosc_dormant();
 
     // ===== WAKEN =====

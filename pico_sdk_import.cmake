@@ -3,6 +3,10 @@
 # This file is used by CMake to find and import the Pico SDK.
 # It checks for the SDK in several locations and downloads it if needed.
 
+# Keep in sync with PICO_SDK_TAG in .github/workflows/build.yml, the
+# pico-extras tag in CMakeLists.txt, and the README.
+set(PICO_SDK_FALLBACK_TAG "2.1.1")
+
 if (DEFINED ENV{PICO_SDK_PATH})
     set(PICO_SDK_PATH $ENV{PICO_SDK_PATH})
 endif()
@@ -18,7 +22,7 @@ else()
             # Auto-clone the SDK
             message(STATUS "Pico SDK not found, cloning...")
             execute_process(
-                COMMAND git clone --depth 1 https://github.com/raspberrypi/pico-sdk.git "${CMAKE_CURRENT_SOURCE_DIR}/pico-sdk"
+                COMMAND git clone --depth 1 --branch "${PICO_SDK_FALLBACK_TAG}" https://github.com/raspberrypi/pico-sdk.git "${CMAKE_CURRENT_SOURCE_DIR}/pico-sdk"
                 RESULT_VARIABLE PICO_SDK_CLONE_RESULT
             )
             if (NOT PICO_SDK_CLONE_RESULT EQUAL 0)
